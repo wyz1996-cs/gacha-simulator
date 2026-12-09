@@ -12,3 +12,5 @@ tools/uitest/.browsers/
 
 # 日志/临时文件
 *.log
+
+.git-credentials
