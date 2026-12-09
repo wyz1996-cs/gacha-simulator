@@ -1,0 +1,14 @@
+# 构建产物
+build/
+build-release/
+
+# 开发工具依赖（体积巨大，不应入库）
+tools/uitest/node_modules/
+tools/uitest/.npmcache/
+tools/uitest/.browsers/
+
+# doctest 仓库源码副本（构建只用 third_party/doctest/doctest.h 单头文件）
+doctest/
+
+# 日志/临时文件
+*.log

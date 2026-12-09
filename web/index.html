@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卡池抽卡模拟器</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1>卡池抽卡模拟器</h1>
+  <div class="pool-box">
+    <label for="poolSelect">卡池:</label>
+    <select id="poolSelect" data-testid="poolSelect"></select>
+    <span id="poolIndex" data-testid="poolIndex"></span>
+  </div>
+  <button id="btnSwitchPool" data-testid="btnSwitchPool" title="切换到下一池（仅允许前进）">切换到下一池 →</button>
+  <span class="seed-box">种子: <span id="seedVal" data-testid="seedVal">…</span></span>
+</header>
+
+<div id="banner" class="banner hidden" data-testid="banner">
+  <span id="bannerText"></span>
+  <button id="bannerClose" aria-label="关闭">×</button>
+</div>
+
+<main class="cols">
+  <!-- ============ 左栏：状态面板（README §4.6） ============ -->
+  <section class="panel" id="statusPanel">
+    <h2>状态面板 <span class="muted" id="statusPoolName"></span></h2>
+
+    <div class="actions">
+      <button id="btnPull1" data-testid="btnPull1">单抽</button>
+      <button id="btnPull10" data-testid="btnPull10">十连</button>
+      <button id="btnFreeTen" data-testid="btnFreeTen" title="使用第 30 抽发放的免费十连（不推进计数）">使用免费十连</button>
+    </div>
+
+    <div class="archive-note hidden" data-testid="archiveNote">
+      正在查看历史池（只读）。操作作用于当前池：<span id="archiveActiveName"></span>。
+    </div>
+
+    <div class="bar-row">
+      <label>10抽保底</label>
+      <div class="bar" data-testid="barN5"><div class="fill" id="fillN5"></div></div>
+      <span class="bar-val" id="valN5" data-testid="valN5"></span>
+    </div>
+
+    <div class="bar-row">
+      <label>6星软保</label>
+      <div class="bar bar-n6" data-testid="barN6">
+        <div class="fill" id="fillN6"></div>
+        <span class="tick tick-soft" id="tickSoft"></span>
+        <span class="tick tick-hard"></span>
+      </div>
+      <span class="bar-val" id="valN6" data-testid="valN6"></span>
+    </div>
+
+    <div class="bar-row">
+      <label>限定120保</label>
+      <div class="bar bar-nlim" data-testid="barNLim"><div class="fill" id="fillNLim"></div></div>
+      <span class="bar-val" id="valNLim" data-testid="valNLim"></span>
+    </div>
+
+    <div class="meta-row">
+      <span>本池普通抽 <b id="valPoolPulls" data-testid="valPoolPulls">0</b></span>
+      <span class="dots" data-testid="rewardDots">
+        <span class="dot" id="dotFreeTen" title="第 N 抽发放免费十连"></span>
+        <span class="dot" id="dotBonus" title="第 N 抽发放下池 bonus 十连"></span>
+      </span>
+    </div>
+
+    <div class="meta-row">
+      <span>bonus票: <b id="valBonusRem" data-testid="valBonusRem">无</b></span>
+      <span id="limitedBadge" class="badge-limited hidden" data-testid="limitedBadge">限定已达成 ✓</span>
+    </div>
+
+    <div class="meta-row">
+      <span>本池付费成本: <b id="valPaidPulls" data-testid="valPaidPulls">0</b></span>
+    </div>
+
+    <div class="owned-row">
+      <label>持有角色:</label>
+      <span id="ownedList" data-testid="ownedList"></span>
+    </div>
+  </section>
+
+  <!-- ============ 右栏：抽取结果 + 日志 ============ -->
+  <section class="panel" id="resultsPanel">
+    <h2>抽取结果 <span class="muted" id="lastActionMeta" data-testid="lastActionMeta"></span></h2>
+    <div id="resultCards" class="cards" data-testid="resultCards"></div>
+
+    <h3 class="log-title">完整日志
+      <span class="filters">
+        星级
+        <select id="fStar" data-testid="fStar">
+          <option value="">全部</option><option value="4">4★</option>
+          <option value="5">5★</option><option value="6">6★</option>
+        </select>
+        来源
+        <select id="fSource" data-testid="fSource">
+          <option value="">全部</option><option value="NORMAL">普通</option>
+          <option value="FREE_TEN">免费十连</option><option value="NEXT_BONUS">下池bonus</option>
+        </select>
+        保底
+        <select id="fForced" data-testid="fForced">
+          <option value="">全部</option><option value="NONE">无</option>
+          <option value="PITY_10">10抽保底</option><option value="HARD_6">硬保底</option>
+          <option value="LIM_120">大保底</option>
+        </select>
+      </span>
+    </h3>
+    <div class="log-wrap">
+      <table id="logTable" data-testid="logTable">
+        <thead><tr>
+          <th>#</th><th>池</th><th>星级</th><th>角色</th><th>限定</th><th>保底</th><th>来源</th>
+        </tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+    <div class="export-row">
+      <button id="btnExportJson" data-testid="btnExportJson">导出 JSON</button>
+      <button id="btnExportCsv" data-testid="btnExportCsv">导出 CSV</button>
+      <span class="muted log-count" id="logCount"></span>
+    </div>
+  </section>
+</main>
+
+<!-- ============ 底部：批量模拟（M4） ============ -->
+<section class="panel sim-panel" id="simPanel">
+  <h2>批量模拟</h2>
+  <p>M4 里程碑交付：试验数 / 目标（限定·全部6★）/ campaign 长度配置，后台任务进度与取消，
+     均值·分位数·直方图·来源构成统计。</p>
+</section>
+
+<footer class="footbar">
+  <button id="btnEditConfig" data-testid="btnEditConfig">⚙ 配置编辑</button>
+  <button id="btnEditState" data-testid="btnEditState">📥 状态导入/导出</button>
+</footer>
+
+<!-- ============ 模态框：配置编辑（README §5.1） ============ -->
+<div class="modal-overlay hidden" id="modalConfig" data-testid="modalConfig">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>⚙ 配置编辑</h2>
+      <span class="tabs">
+        <button class="tab active" data-tab="form" data-modal="config">表单</button>
+        <button class="tab" data-tab="json" data-modal="config">JSON</button>
+      </span>
+      <button class="modal-close" data-close="modalConfig" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body tab-pane" id="cfgPaneForm">
+      <form id="cfgForm" onsubmit="return false">
+        <fieldset><legend>概率参数（prob）</legend>
+          <div class="grid2">
+            <label>base6（6★基础概率）<input type="number" step="0.001" data-field="base6"></label>
+            <label>base5（5★基础概率）<input type="number" step="0.001" data-field="base5"></label>
+            <label>pity10（R2 保底周期）<input type="number" step="1" data-field="pity10"></label>
+            <label>softStart（R3 软保起点）<input type="number" step="1" data-field="softStart"></label>
+            <label>softStep（R3 每抽递增）<input type="number" step="0.005" data-field="softStep"></label>
+            <label>hardPity（R3 硬保底）<input type="number" step="1" data-field="hardPity"></label>
+            <label>limitedChance（R4 限定概率）<input type="number" step="0.05" data-field="limitedChance"></label>
+            <label>limitedPity（R4 大保底）<input type="number" step="1" data-field="limitedPity"></label>
+          </div>
+          <label class="inline">limMode（nLim 计数基准）
+            <select data-field="limMode">
+              <option value="SINCE_POOL_START">SINCE_POOL_START（开池起，默认）</option>
+              <option value="ROLLING">ROLLING（获得后重新计120）</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset><legend>奖励事件</legend>
+          <div class="grid2">
+            <label>freeTenAt（R5 免费十连阈值）<input type="number" step="1" data-field="freeTenAt"></label>
+            <label>nextBonusAt（R6 bonus 阈值）<input type="number" step="1" data-field="nextBonusAt"></label>
+          </div>
+          <label class="inline">freeSem（免费十连语义）
+            <select data-field="freeSem">
+              <option value="RESET_ONLY">RESET_ONLY（结果可触发重置，默认）</option>
+              <option value="ISOLATED">ISOLATED（完全隔离）</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset><legend>卡池序列（campaign）</legend>
+          <div id="cfgPools"></div>
+          <button type="button" id="btnAddPool">＋ 添加池</button>
+        </fieldset>
+      </form>
+    </div>
+    <div class="modal-body tab-pane hidden" id="cfgPaneJson">
+      <textarea id="cfgJson" spellcheck="false"></textarea>
+    </div>
+    <pre class="modal-err hidden" data-testid="cfgErr"></pre>
+    <div class="modal-foot">
+      <span class="muted small">提交将整体替换配置并重置当前会话（状态与日志清空）。</span>
+      <button class="primary" id="btnSubmitConfig" data-testid="btnSubmitConfig">提交配置</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态框：状态导入/导出（README §5.2） ============ -->
+<div class="modal-overlay hidden" id="modalState" data-testid="modalState">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>📥 状态导入/导出</h2>
+      <span class="tabs">
+        <button class="tab active" data-tab="form" data-modal="state">表单</button>
+        <button class="tab" data-tab="json" data-modal="state">JSON</button>
+      </span>
+      <button class="modal-close" data-close="modalState" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body tab-pane" id="stPaneForm">
+      <form id="stForm" onsubmit="return false">
+        <fieldset><legend>counters（计数器，留空 = 保持当前）</legend>
+          <div class="grid2">
+            <label>n5（自上次5★+）<input type="number" step="1" data-field="n5"></label>
+            <label>n6（自上次6★）<input type="number" step="1" data-field="n6"></label>
+            <label>nLim（自获得限定/开池）<input type="number" step="1" data-field="nLim"></label>
+            <label>poolPulls（本池普通抽）<input type="number" step="1" data-field="poolPulls"></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>flags（奖励标志）</legend>
+          <div class="grid2">
+            <label>freeTenGranted（免费十连已发放）
+              <select data-flag="freeTenGranted">
+                <option value="">保持当前</option><option value="true">true</option><option value="false">false</option>
+              </select></label>
+            <label>freeTenUsed（免费十连已使用）
+              <select data-flag="freeTenUsed">
+                <option value="">保持当前</option><option value="true">true</option><option value="false">false</option>
+              </select></label>
+            <label>nextBonusGranted（bonus 已发放）
+              <select data-flag="nextBonusGranted">
+                <option value="">保持当前</option><option value="true">true</option><option value="false">false</option>
+              </select></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>其他</legend>
+          <div class="grid2">
+            <label>bonusPullsRemaining（0–10）<input type="number" step="1" data-field="bonusPullsRemaining"></label>
+            <label>limitedOwnedEver（已获得限定）
+              <select data-flag="limitedOwnedEver">
+                <option value="">保持当前</option><option value="true">true</option><option value="false">false</option>
+              </select></label>
+          </div>
+          <label class="wide">owned（持有角色，逗号分隔；留空 = 保持当前）
+            <input type="text" data-field="owned"></label>
+        </fieldset>
+      </form>
+    </div>
+    <div class="modal-body tab-pane hidden" id="stPaneJson">
+      <button type="button" id="btnStateJsonFill" data-testid="btnStateJsonFill">从当前状态填充</button>
+      <textarea id="stJson" spellcheck="false"></textarea>
+    </div>
+    <pre class="modal-err hidden" data-testid="stErr"></pre>
+    <div class="modal-foot">
+      <button id="btnExportState" data-testid="btnExportState">下载当前状态 JSON</button>
+      <span class="spacer"></span>
+      <button class="primary" id="btnSubmitState" data-testid="btnSubmitState">提交导入</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastStack" class="toast-stack" data-testid="toastStack"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
